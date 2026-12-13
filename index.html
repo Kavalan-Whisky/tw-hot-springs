@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全台溫泉地圖 ♨️ 台灣溫泉大全</title>
+<meta name="description" content="全台溫泉地圖：泉質、地區、野溪與開發型篩選，Leaflet 地圖與即時天氣。">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;background:#fff7ed;color:#292524;line-height:1.6}
+header{background:linear-gradient(135deg,#7c2d12,#c2410c 55%,#0f766e);color:#fff;padding:34px 18px 26px;text-align:center}
+header h1{margin:0;font-size:clamp(28px,6vw,44px)}header p{margin:8px auto;max-width:760px;opacity:.95}
+.stats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}.stat{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:8px 16px}.stat b{font-size:22px;display:block}
+main{max-width:1180px;margin:auto;padding:16px}
+.controls{position:sticky;top:0;z-index:500;background:#fff7ed;padding:12px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+select,input{width:100%;padding:11px;border:1px solid #d6d3d1;border-radius:12px;font-size:16px;background:#fff}
+#map{height:380px;border-radius:18px;border:1px solid #fed7aa;background:#e7e5e4;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;z-index:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin:16px 0}
+.card{background:#fff;border:1px solid #ffedd5;border-radius:18px;padding:16px;box-shadow:0 4px 18px rgba(124,45,18,.07);cursor:pointer}
+.card:hover{transform:translateY(-2px)} .card h3{margin:0 0 6px;font-size:20px}
+.badge{display:inline-block;background:#ffedd5;color:#9a3412;border-radius:999px;padding:2px 10px;font-size:13px;margin:2px 4px 2px 0}
+.badge.teal{background:#ccfbf1;color:#115e59}.badge.gray{background:#e7e5e4;color:#44403c}
+.meta{color:#57534e;font-size:14px}.temp{font-size:26px;font-weight:800;color:#c2410c}
+section.panel{background:#fff;border-radius:18px;padding:20px;margin:18px 0;border:1px solid #ffedd5}
+#detail{display:none}#detail.show{display:block}
+button{background:#c2410c;color:#fff;border:0;border-radius:12px;padding:10px 18px;font-size:16px;cursor:pointer}
+.weather{background:#f0fdfa;border:1px solid #99f6e4;border-radius:14px;padding:14px;margin-top:12px}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #e7e5e4;padding:9px;text-align:left;vertical-align:top}
+footer{background:#292524;color:#d6d3d1;padding:26px 18px;text-align:center;font-size:14px}
+@media(max-width:640px){#map{height:300px}.controls{grid-template-columns:1fr 1fr}}
+</style></head><body>
+<header><h1>♨️ 全台溫泉地圖</h1><p>從北投白磺、礁溪美人湯、關子嶺泥漿泉，到綠島海底溫泉——依泉質、地區與野溪／開發型，找一池屬於你的湯。座標與源頭溫度為約略參考值。</p>
+<div class="stats"><div class="stat"><b id="statTotal">–</b>處溫泉</div><div class="stat"><b id="statWild">–</b>處野溪溫泉</div><div class="stat"><b id="statTypes">–</b>種泉質</div></div></header>
+<main>
+<div class="controls">
+<label>泉質<select id="typeFilter"><option>全部</option></select></label>
+<label>地區<select id="regionFilter"><option>全部</option><option>北</option><option>中</option><option>南</option><option>東</option></select></label>
+<label>類型<select id="kindFilter"><option>全部</option><option>開發型</option><option>野溪</option></select></label>
+<label>搜尋<input id="searchInput" type="search" placeholder="搜尋溫泉、縣市、特色…"></label>
+</div>
+<div id="map" aria-label="溫泉地圖">地圖載入中…</div>
+<p id="resultCount" class="meta"></p>
+<div id="list" class="grid"></div>
+<section id="detail" class="panel" aria-live="polite"></section>
+<section class="panel"><h2>🧪 泉質功效說明</h2><p class="meta">以下為一般資訊，非醫療建議；溫泉不能取代醫療，皮膚或慢性疾病請先諮詢醫師。</p><div id="typeInfo"></div></section>
+<section class="panel"><h2>🛁 泡湯禮儀與安全</h2><ul>
+<li>入池前先淋浴洗淨身體，頭髮綁起、勿入水；毛巾勿浸入湯池。</li>
+<li>先以手腳試溫、由低溫池開始，每次約 10–15 分鐘，起身動作放慢。</li>
+<li>飯後、飲酒後、空腹或身體不適時勿泡湯；高血壓、心臟病、孕婦請先諮詢醫師。</li>
+<li>大眾池多為裸湯並分男女，請遵守各業者規定；湯屋請留意通風與時間。</li>
+<li>野溪溫泉須評估溪況、天候與落石，雨後勿入溪、勿單獨前往，並帶走垃圾。</li>
+<li>補充水分；頭暈、心悸、噁心時立即離池休息並求助。</li></ul></section>
+</main>
+<footer><p>⚠️ 免責聲明：本頁座標、源頭溫度與開放資訊為約略／彙整參考，水溫與開放以業者及管理單位現場公告為準；身體不適勿泡湯，野溪溫泉請自行評估風險。地圖 © OpenStreetMap 貢獻者；天氣資料來自 Open-Meteo。非營利、僅供教育與資訊用途。</p></footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+const SPRINGS=[{"id": "s01", "name": "北投溫泉", "county": "臺北市北投區", "region": "北", "lat": 25.137, "lng": 121.507, "type": "硫磺泉", "temp": 70, "kind": "開發型", "features": ["大眾池", "湯屋", "露天"], "season": "秋冬", "notes": "地熱谷一帶白磺泉聞名，鄰近捷運新北投站；溫泉博物館與瀧乃湯是經典組合。"}, {"id": "s02", "name": "陽明山溫泉", "county": "臺北市士林區", "region": "北", "lat": 25.17, "lng": 121.55, "type": "硫磺泉", "temp": 75, "kind": "開發型", "features": ["大眾池", "湯屋", "露天"], "season": "秋冬", "notes": "冷水坑、行義路一帶多處溫泉，結合陽明山步道與芒草季最受歡迎。"}, {"id": "s03", "name": "馬槽溫泉", "county": "臺北市士林區", "region": "北", "lat": 25.182, "lng": 121.568, "type": "硫磺泉", "temp": 65, "kind": "開發型", "features": ["露天", "大眾池", "湯屋"], "season": "秋冬", "notes": "陽明山國家公園內的溫泉聚落，多家露天湯池；留意國家公園相關規定。"}, {"id": "s04", "name": "紗帽山溫泉", "county": "臺北市北投區", "region": "北", "lat": 25.135, "lng": 121.535, "type": "硫磺泉", "temp": 55, "kind": "開發型", "features": ["湯屋", "大眾池"], "season": "秋冬", "notes": "紗帽山麓白磺泉，環境清幽，泡湯後可順登紗帽山步道。"}, {"id": "s05", "name": "烏來溫泉", "county": "新北市烏來區", "region": "北", "lat": 24.866, "lng": 121.55, "type": "碳酸氫鈉泉", "temp": 65, "kind": "開發型", "features": ["湯屋", "露天", "大眾池"], "season": "秋冬", "notes": "南勢溪畔美人湯，老街、瀑布與台車串成一日遊；水質清澈無色無味。"}, {"id": "s06", "name": "金山溫泉", "county": "新北市金山區", "region": "北", "lat": 25.221, "lng": 121.64, "type": "硫磺泉", "temp": 85, "kind": "開發型", "features": ["大眾池", "湯屋", "露天"], "season": "秋冬", "notes": "磺港一帶海底溫泉與硫磺泉並存，鄰近金山老街與野柳、燭臺雙嶼。"}, {"id": "s07", "name": "萬里溫泉", "county": "新北市萬里區", "region": "北", "lat": 25.18, "lng": 121.69, "type": "硫磺泉", "temp": 70, "kind": "開發型", "features": ["湯屋", "大眾池"], "season": "秋冬", "notes": "北海岸溫泉聚落，泡湯兼看海；與金山、野柳可排同一行程。"}, {"id": "s08", "name": "羅浮溫泉", "county": "桃園市復興區", "region": "北", "lat": 24.79, "lng": 121.37, "type": "碳酸氫鈉泉", "temp": 37, "kind": "開發型", "features": ["露天", "大眾池"], "season": "全年", "notes": "泰雅文化園區旁的露天溫泉池，鄰近小烏來與角板山。"}, {"id": "s09", "name": "嘎拉賀溫泉", "county": "桃園市復興區", "region": "北", "lat": 24.65, "lng": 121.42, "type": "碳酸氫鈉泉", "temp": 45, "kind": "野溪", "features": ["野溪", "露天"], "season": "秋冬", "notes": "三光溪畔野溪溫泉，需步行下切溪谷；雨後溪水暴漲切勿前往。"}, {"id": "s10", "name": "清泉溫泉", "county": "新竹縣五峰鄉", "region": "北", "lat": 24.57, "lng": 121.108, "type": "碳酸氫鈉泉", "temp": 48, "kind": "開發型", "features": ["湯屋", "大眾池", "露天"], "season": "秋冬", "notes": "張學良故居所在地，上坪溪畔；結合清泉部落與吊橋散步。"}, {"id": "s11", "name": "秀巒溫泉（泰崗野溪）", "county": "新竹縣尖石鄉", "region": "北", "lat": 24.61, "lng": 121.31, "type": "碳酸氫鈉泉", "temp": 45, "kind": "野溪", "features": ["野溪", "露天"], "season": "秋冬", "notes": "白石溪與泰崗溪匯流處野溪溫泉，軍艦岩附近；路況與溪況須先確認。"}, {"id": "s12", "name": "礁溪溫泉", "county": "宜蘭縣礁溪鄉", "region": "北", "lat": 24.829, "lng": 121.776, "type": "碳酸氫鈉泉", "temp": 55, "kind": "開發型", "features": ["大眾池", "湯屋", "露天"], "season": "全年", "notes": "平地溫泉代表，湯圍溝公園免費泡腳池，飯店林立、交通便利。"}, {"id": "s13", "name": "蘇澳冷泉", "county": "宜蘭縣蘇澳鎮", "region": "北", "lat": 24.595, "lng": 121.853, "type": "碳酸泉", "temp": 22, "kind": "開發型", "features": ["大眾池", "露天"], "season": "夏季", "notes": "全台罕見碳酸冷泉，入池先冷後熱的刺感獨特；夏季最受歡迎。"}, {"id": "s14", "name": "鳩之澤溫泉", "county": "宜蘭縣大同鄉", "region": "北", "lat": 24.537, "lng": 121.51, "type": "碳酸氫鈉泉", "temp": 95, "kind": "開發型", "features": ["露天", "大眾池", "煮蛋池"], "season": "秋冬", "notes": "太平山國家森林遊樂區內，可煮溫泉蛋；源頭溫度高，泡湯池已調溫。"}, {"id": "s15", "name": "梵梵溫泉", "county": "宜蘭縣大同鄉", "region": "北", "lat": 24.6, "lng": 121.58, "type": "碳酸氫鈉泉", "temp": 50, "kind": "野溪", "features": ["野溪", "露天"], "season": "秋冬", "notes": "蘭陽溪支流野溪溫泉，近年熱門；停車與垃圾問題請自律，雨後勿入溪。"}, {"id": "s16", "name": "芃芃溫泉", "county": "宜蘭縣大同鄉", "region": "北", "lat": 24.63, "lng": 121.52, "type": "碳酸氫鈉泉", "temp": 48, "kind": "野溪", "features": ["野溪", "露天"], "season": "秋冬", "notes": "英士部落附近野溪溫泉，冬季水量較穩；前往前確認溪況與路況。"}, {"id": "s17", "name": "泰安溫泉", "county": "苗栗縣泰安鄉", "region": "中", "lat": 24.467, "lng": 120.913, "type": "碳酸氫鈉泉", "temp": 48, "kind": "開發型", "features": ["湯屋", "露天", "大眾池"], "season": "秋冬", "notes": "汶水溪畔溫泉鄉，鄰近泰安觀止、洗水坑老街與虎山步道。"}, {"id": "s18", "name": "谷關溫泉", "county": "臺中市和平區", "region": "中", "lat": 24.2, "lng": 121.005, "type": "碳酸氫鈉泉", "temp": 48, "kind": "開發型", "features": ["大眾池", "湯屋", "露天"], "season": "秋冬", "notes": "大甲溪畔老牌溫泉，捎來步道與谷關七雄登山口，泡湯兼登山。"}, {"id": "s19", "name": "東埔溫泉", "county": "南投縣信義鄉", "region": "中", "lat": 23.56, "lng": 120.925, "type": "碳酸氫鈉泉", "temp": 48, "kind": "開發型", "features": ["湯屋", "露天", "大眾池"], "season": "秋冬", "notes": "玉山山腳溫泉鄉，八通關古道起點，彩虹瀑布與父子斷崖在附近。"}, {"id": "s20", "name": "廬山溫泉", "county": "南投縣仁愛鄉", "region": "中", "lat": 24.026, "lng": 121.186, "type": "碳酸氫鈉泉", "temp": 87, "kind": "開發型", "features": ["湯屋", "大眾池"], "season": "秋冬", "notes": "昔日溫泉鄉，2008年風災後多數業者遷往埔里；前往前務必確認開放狀況。"}, {"id": "s21", "name": "春陽溫泉", "county": "南投縣仁愛鄉", "region": "中", "lat": 24.02, "lng": 121.14, "type": "碳酸氫鈉泉", "temp": 55, "kind": "開發型", "features": ["湯屋", "露天"], "season": "秋冬", "notes": "濁水溪上游溫泉聚落，鄰近廬山與霧社，環境相對寧靜。"}, {"id": "s22", "name": "精英溫泉", "county": "南投縣仁愛鄉", "region": "中", "lat": 24.03, "lng": 121.19, "type": "碳酸氫鈉泉", "temp": 50, "kind": "野溪", "features": ["野溪", "露天"], "season": "秋冬", "notes": "塔羅灣溪畔野溪溫泉，需涉溪前往；溪況變化大，勿單獨前往。"}, {"id": "s23", "name": "北港溪溫泉", "county": "南投縣國姓鄉", "region": "中", "lat": 24.13, "lng": 120.97, "type": "碳酸氫鈉泉", "temp": 45, "kind": "野溪", "features": ["野溪", "露天"], "season": "秋冬", "notes": "北港溪峽谷野溪溫泉，一線天峽谷聞名；需步行溯溪，雨後封閉常見。"}, {"id": "s24", "name": "關子嶺溫泉", "county": "臺南市白河區", "region": "南", "lat": 23.337, "lng": 120.495, "type": "泥漿泉", "temp": 75, "kind": "開發型", "features": ["大眾池", "湯屋", "露天"], "season": "秋冬", "notes": "全台唯一泥漿溫泉，與日本鹿兒島、義大利並列世界三大泥漿泉說法流傳已久。"}, {"id": "s25", "name": "寶來溫泉", "county": "高雄市六龜區", "region": "南", "lat": 23.107, "lng": 120.705, "type": "碳酸氫鈉泉", "temp": 60, "kind": "開發型", "features": ["湯屋", "露天", "大眾池"], "season": "秋冬", "notes": "荖濃溪畔溫泉鄉，鄰近寶來花賞溫泉公園與南橫公路起點。"}, {"id": "s26", "name": "不老溫泉", "county": "高雄市六龜區", "region": "南", "lat": 23.12, "lng": 120.68, "type": "碳酸氫鈉泉", "temp": 45, "kind": "開發型", "features": ["湯屋", "露天"], "season": "秋冬", "notes": "荖濃溪畔，傳說泡後返老還童而得名；與寶來可一併安排。"}, {"id": "s27", "name": "石洞溫泉", "county": "高雄市六龜區", "region": "南", "lat": 23.09, "lng": 120.73, "type": "碳酸氫鈉泉", "temp": 50, "kind": "野溪", "features": ["野溪", "露天"], "season": "秋冬", "notes": "寶來溪畔野溪溫泉，岩壁下湧泉；溪況與路況須先確認。"}, {"id": "s28", "name": "復興溫泉（高雄）", "county": "高雄市桃源區", "region": "南", "lat": 23.21, "lng": 120.78, "type": "碳酸氫鈉泉", "temp": 55, "kind": "野溪", "features": ["野溪", "露天"], "season": "秋冬", "notes": "南橫公路旁荖濃溪野溪溫泉，開放與路況以公路單位公告為準。"}, {"id": "s29", "name": "四重溪溫泉", "county": "屏東縣車城鄉", "region": "南", "lat": 22.06, "lng": 120.75, "type": "碳酸氫鈉泉", "temp": 50, "kind": "開發型", "features": ["大眾池", "湯屋", "露天"], "season": "秋冬", "notes": "日治時代四大名湯之一，溫泉公園與洋蔥田景觀，鄰近墾丁。"}, {"id": "s30", "name": "旭海溫泉", "county": "屏東縣牡丹鄉", "region": "南", "lat": 22.202, "lng": 120.885, "type": "碳酸氫鈉泉", "temp": 43, "kind": "開發型", "features": ["大眾池", "露天"], "season": "秋冬", "notes": "旭海草原與阿朗壹古道門戶，公共浴池價格親民，看海泡湯。"}, {"id": "s31", "name": "知本溫泉", "county": "臺東縣卑南鄉", "region": "東", "lat": 22.696, "lng": 121.013, "type": "碳酸氫鈉泉", "temp": 65, "kind": "開發型", "features": ["大眾池", "湯屋", "露天"], "season": "秋冬", "notes": "東部最大溫泉區，知本國家森林遊樂區與溫泉飯店群。"}, {"id": "s32", "name": "金崙溫泉", "county": "臺東縣太麻里鄉", "region": "東", "lat": 22.53, "lng": 120.965, "type": "碳酸氫鈉泉", "temp": 70, "kind": "開發型", "features": ["湯屋", "露天", "大眾池"], "season": "秋冬", "notes": "南迴公路旁排灣族部落溫泉，鄰近金崙海灘與多良車站。"}, {"id": "s33", "name": "霧鹿溫泉", "county": "臺東縣海端鄉", "region": "東", "lat": 23.17, "lng": 121.03, "type": "碳酸氫鈉泉", "temp": 70, "kind": "野溪", "features": ["野溪", "露天"], "season": "秋冬", "notes": "南橫霧鹿峽谷野溪溫泉，鄰近天龍吊橋；南橫路況以公告為準。"}, {"id": "s34", "name": "栗松溫泉", "county": "臺東縣海端鄉", "region": "東", "lat": 23.175, "lng": 121.035, "type": "碳酸氫鈉泉", "temp": 45, "kind": "野溪", "features": ["野溪", "露天"], "season": "秋冬", "notes": "岩壁彩色礦物沉積如翡翠的野溪溫泉，需陡下切，挑戰性高。"}, {"id": "s35", "name": "轆轆溫泉", "county": "臺東縣海端鄉", "region": "東", "lat": 23.02, "lng": 121.0, "type": "碳酸氫鈉泉", "temp": 45, "kind": "野溪", "features": ["野溪", "露天"], "season": "秋冬", "notes": "大崙溪畔深山野溪溫泉，多為登山行程順訪，需專業裝備與經驗。"}, {"id": "s36", "name": "瑞穗溫泉", "county": "花蓮縣瑞穗鄉", "region": "東", "lat": 23.497, "lng": 121.37, "type": "碳酸氫鈉泉", "temp": 48, "kind": "開發型", "features": ["湯屋", "露天", "大眾池"], "season": "秋冬", "notes": "含鐵碳酸鹽泉，泉水接觸空氣轉金黃色，素有生男之泉俗稱（民俗說法）。"}, {"id": "s37", "name": "安通溫泉", "county": "花蓮縣玉里鎮", "region": "東", "lat": 23.29, "lng": 121.35, "type": "硫磺泉", "temp": 66, "kind": "開發型", "features": ["湯屋", "露天"], "season": "秋冬", "notes": "玉里安通溪畔硫磺泉，日治時代即開發，鄰近玉長公路。"}, {"id": "s38", "name": "紅葉溫泉", "county": "花蓮縣萬榮鄉", "region": "東", "lat": 23.7, "lng": 121.38, "type": "碳酸氫鈉泉", "temp": 47, "kind": "開發型", "features": ["大眾池", "露天"], "season": "秋冬", "notes": "紅葉溪畔溫泉，紅葉少棒故鄉；開放狀況以鄉公所公告為準。"}, {"id": "s39", "name": "文山溫泉", "county": "花蓮縣秀林鄉", "region": "東", "lat": 24.188, "lng": 121.51, "type": "碳酸氫鈉泉", "temp": 45, "kind": "野溪", "features": ["野溪", "露天"], "season": "秋冬", "notes": "太魯閣峽谷野溪溫泉，落石風險高、曾多次封閉；以太管處公告為準，切勿擅入封閉區。"}, {"id": "s40", "name": "朝日溫泉（綠島）", "county": "臺東縣綠島鄉", "region": "東", "lat": 22.662, "lng": 121.503, "type": "氯化物泉", "temp": 60, "kind": "開發型", "features": ["露天", "大眾池"], "season": "全年", "notes": "世界少見海底溫泉，露天池面朝太平洋看日出；船班受天候影響。"}, {"id": "s41", "name": "龜山島海底溫泉", "county": "宜蘭縣頭城鎮", "region": "北", "lat": 24.84, "lng": 121.94, "type": "硫磺泉", "temp": 100, "kind": "野溪", "features": ["野溪", "露天"], "season": "夏季", "notes": "海底硫磺泉湧出形成牛奶海，僅能搭船遠觀、不可下水泡湯；登島需申請。"}];
+const TYPE_INFO={
+"碳酸氫鈉泉":"俗稱美人湯，水質滑潤、無色無味，常被認為有助軟化角質（一般資訊）。",
+"硫磺泉":"帶硫磺氣味、酸性較強，傳統上用於皮膚保養；皮膚敏感者請縮短浸泡時間（一般資訊）。",
+"氯化物泉":"含鹽分、保溫感較持久，綠島朝日海底溫泉屬此類（一般資訊）。",
+"碳酸泉":"含二氧化碳氣泡，蘇澳冷泉為代表，入池有刺感（一般資訊）。",
+"泥漿泉":"含礦物泥漿，關子嶺為全台唯一，敷泥與泡湯並行（一般資訊）。"
+};
+const state={type:"全部",region:"全部",kind:"全部",q:"",selectedId:null};
+let map=null,markerLayer=null;
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function filterSprings(c){
+  c=c||state;const q=(c.q||"").trim().toLowerCase();
+  return SPRINGS.filter(s=>(!c.type||c.type==="全部"||s.type===c.type)
+    &&(!c.region||c.region==="全部"||s.region===c.region)
+    &&(!c.kind||c.kind==="全部"||s.kind===c.kind)
+    &&(!q||(s.name+s.county+s.type+s.kind+s.features.join("")+s.notes).toLowerCase().includes(q)));
+}
+function weatherCodeText(code){
+  if(code===0)return"晴朗";if(code===1||code===2)return"晴時多雲";if(code===3)return"陰天";
+  if(code===45||code===48)return"有霧";if(code>=51&&code<=57)return"毛毛雨";
+  if(code>=61&&code<=67)return"下雨";if(code>=71&&code<=77)return"下雪";
+  if(code>=80&&code<=82)return"陣雨";if(code>=95)return"雷雨";return"天氣代碼 "+code;
+}
+async function fetchWeather(spring,fetchFn){
+  const f=fetchFn||(typeof fetch!=="undefined"?fetch:null);
+  if(!f)throw new Error("no fetch");
+  const url="https://api.open-meteo.com/v1/forecast?latitude="+spring.lat+"&longitude="+spring.lng+"&current=temperature_2m,weather_code,wind_speed_10m&timezone=Asia%2FTaipei";
+  const res=await f(url);if(!res.ok)throw new Error("HTTP "+res.status);
+  const j=await res.json();const cur=j.current||{};
+  return{temp:cur.temperature_2m,code:cur.weather_code,wind:cur.wind_speed_10m,time:cur.time||"",text:weatherCodeText(cur.weather_code)};
+}
+function render(){
+  const list=filterSprings();
+  document.getElementById("resultCount").textContent="共 "+list.length+" 處溫泉（座標與溫度為約略值）";
+  document.getElementById("list").innerHTML=list.length?list.map(s=>
+    '<article class="card" data-spring="'+s.id+'" tabindex="0"><h3>'+esc(s.name)+'</h3>'
+    +'<span class="badge">'+esc(s.type)+'</span><span class="badge teal">'+esc(s.kind)+'</span><span class="badge gray">'+esc(s.region)+'部</span>'
+    +'<div class="temp">約 '+s.temp+'°C <span class="meta">源頭溫度（約略）</span></div>'
+    +'<p class="meta">📍 '+esc(s.county)+'｜最佳季節：'+esc(s.season)+'<br>設施：'+esc(s.features.join("、"))+'</p>'
+    +'<p>'+esc(s.notes)+'</p></article>').join("")
+    :'<p>找不到符合條件的溫泉，請調整篩選。</p>';
+  document.querySelectorAll("[data-spring]").forEach(el=>{
+    el.addEventListener("click",()=>selectSpring(el.getAttribute("data-spring")));
+  });
+  syncMarkers(list);
+}
+function syncMarkers(list){
+  if(!map||!markerLayer)return;
+  markerLayer.clearLayers();
+  list.forEach(s=>{const m=L.marker([s.lat,s.lng]).addTo(markerLayer);
+    m.bindPopup("<b>"+esc(s.name)+"</b><br>"+esc(s.type)+"｜約 "+s.temp+"°C");
+    m.on("click",()=>selectSpring(s.id));});
+}
+async function selectSpring(id){
+  const s=SPRINGS.find(x=>x.id===id);if(!s)return null;
+  state.selectedId=id;
+  const d=document.getElementById("detail");d.className="panel show";
+  d.innerHTML="<h2>♨️ "+esc(s.name)+"</h2><p><span class='badge'>"+esc(s.type)+"</span><span class='badge teal'>"+esc(s.kind)+"</span></p>"
+    +"<p>📍 "+esc(s.county)+"（約 "+s.lat+", "+s.lng+"）｜源頭溫度約 "+s.temp+"°C（約略，實際池溫以業者現場為準）</p>"
+    +"<p>設施："+esc(s.features.join("、"))+"｜最佳季節："+esc(s.season)+"</p><p>"+esc(s.notes)+"</p>"
+    +"<p class='meta'>"+esc(TYPE_INFO[s.type]||"")+"（一般資訊，非醫療建議）</p>"
+    +"<div class='weather' id='weatherBox'>🌦️ 正在取得當地即時天氣（Open-Meteo）…</div>";
+  if(d.scrollIntoView)d.scrollIntoView({behavior:"smooth",block:"nearest"});
+  const box=document.getElementById("weatherBox");
+  try{
+    const w=await fetchWeather(s);
+    if(state.selectedId!==id)return s;
+    box.innerHTML="🌦️ <b>"+esc(s.name)+"當地天氣</b>："+esc(w.text)+"，氣溫 "+w.temp+"°C，風速 "+w.wind+" km/h<br><span class='meta'>資料來源：Open-Meteo 即時預報"+(w.time?"（時間 "+esc(w.time)+"，Asia/Taipei）":"")+"；出發前請再確認中央氣象署資訊。</span>";
+  }catch(e){
+    if(state.selectedId!==id)return s;
+    box.innerHTML="🌦️ 天氣資料暫時無法取得（Open-Meteo 連線失敗），請出發前查詢中央氣象署；泡湯請留意天候與溪況。";
+  }
+  return s;
+}
+function initMap(){
+  const el=document.getElementById("map");
+  if(typeof L==="undefined"){el.textContent="🗺️ 地圖載入失敗（Leaflet CDN 無法連線），仍可使用下方清單與篩選功能。";return;}
+  try{
+    el.textContent="";map=L.map("map").setView([23.8,121.0],7);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap 貢獻者",maxZoom:18}).addTo(map);
+    markerLayer=L.layerGroup().addTo(map);syncMarkers(filterSprings());
+  }catch(e){el.textContent="🗺️ 地圖載入失敗，仍可使用下方清單與篩選功能。";}
+}
+function init(){
+  const types=[...new Set(SPRINGS.map(s=>s.type))];
+  const sel=document.getElementById("typeFilter");
+  types.forEach(t=>{const o=document.createElement("option");o.textContent=t;o.value=t;sel.appendChild(o);});
+  document.getElementById("statTotal").textContent=SPRINGS.length;
+  document.getElementById("statWild").textContent=SPRINGS.filter(s=>s.kind==="野溪").length;
+  document.getElementById("statTypes").textContent=types.length;
+  document.getElementById("typeInfo").innerHTML="<table><tr><th>泉質</th><th>說明（一般資訊）</th><th>代表</th></tr>"
+    +types.map(t=>"<tr><td><b>"+esc(t)+"</b></td><td>"+esc(TYPE_INFO[t]||"")+"</td><td>"+esc(SPRINGS.filter(s=>s.type===t).slice(0,3).map(s=>s.name).join("、"))+"</td></tr>").join("")+"</table>";
+  sel.addEventListener("change",e=>{state.type=e.target.value;render();});
+  document.getElementById("regionFilter").addEventListener("change",e=>{state.region=e.target.value;render();});
+  document.getElementById("kindFilter").addEventListener("change",e=>{state.kind=e.target.value;render();});
+  document.getElementById("searchInput").addEventListener("input",e=>{state.q=e.target.value;render();});
+  initMap();render();
+}
+window.__app={springs:SPRINGS,types:Object.keys(TYPE_INFO),typeInfo:TYPE_INFO,state,filterSprings,selectSpring,fetchWeather,weatherCodeText,render};
+init();
+</script></body></html>
